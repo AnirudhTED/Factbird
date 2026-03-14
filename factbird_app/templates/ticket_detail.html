@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Ticket #{{ ticket.id }} — Factbird</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family:system-ui,sans-serif; background:#f8fafc; }
+    .fb-blue { color:#0066FF; } .fb-bg { background:#0066FF; }
+    .card { background:white; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,0.08); }
+    .badge-low      { background:#dcfce7; color:#15803d; }
+    .badge-medium   { background:#fef9c3; color:#92400e; }
+    .badge-high     { background:#fee2e2; color:#b91c1c; }
+    .badge-critical { background:#fce7f3; color:#9d174d; }
+    .badge-positive  { background:#dbeafe; color:#1e40af; }
+    .badge-neutral   { background:#f3f4f6; color:#374151; }
+    .badge-frustrated{ background:#fef9c3; color:#92400e; }
+    .badge-angry     { background:#fee2e2; color:#b91c1c; }
+    .bubble-c { background:#e0f2fe; border-radius:12px 12px 12px 4px; }
+    .bubble-s { background:#f0fdf4; border-radius:12px 12px 4px 12px; }
+  </style>
+</head>
+<body>
+<nav class="fb-bg text-white px-6 py-3 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <div class="bg-white rounded-lg w-8 h-8 flex items-center justify-center">
+      <span class="fb-blue font-black text-sm">F</span>
+    </div>
+    <span class="font-semibold">Factbird Ticket Analyzer</span>
+  </div>
+  <a href="/" class="text-sm opacity-80 hover:opacity-100">← Back to Dashboard</a>
+</nav>
+
+<div class="max-w-6xl mx-auto px-4 py-6">
+  <div class="flex items-center gap-3 mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Ticket <span class="fb-blue">#{{ ticket.id }}</span></h1>
+    {% if result %}
+      <span class="text-xs px-2 py-1 rounded-full badge-{{ result.severity | lower }}">{{ result.severity }}</span>
+      <span class="text-xs px-2 py-1 rounded-full badge-{{ result.churn_risk | lower }}">Churn: {{ result.churn_risk }}</span>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    {% if result %}
+    <div class="space-y-4">
+      <div class="card p-4">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">AI Classification</h2>
+        <div class="space-y-3 text-sm">
+          <div>
+            <p class="text-xs text-gray-400">Company</p>
+            <p class="font-bold text-blue-600 text-base">{{ result.company_name }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-400">Category & Area</p>
+            <p class="font-medium text-gray-800">{{ result.issue_category }}</p>
+            <p class="text-xs text-gray-500">{{ result.issue_subcategory }} | {{ result.product_service_area }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-400">Ideal Resolution Tier</p>
+            <p class="font-medium text-gray-800">{{ result.ideal_resolution_tier }}</p>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <span class="badge-{{ result.severity | lower }} text-xs px-2 py-1 rounded-full">{{ result.severity }}</span>
+            <span class="badge-{{ result.churn_risk | lower }} text-xs px-2 py-1 rounded-full">Churn: {{ result.churn_risk }}</span>
+            <span class="badge-{{ result.sentiment | lower }} text-xs px-2 py-1 rounded-full">{{ result.sentiment }}</span>
+          </div>
+          <div>
+            <p class="text-xs text-gray-400 mb-1">AI Confidence</p>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 bg-gray-100 rounded-full h-2">
+                <div class="h-2 rounded-full {% if result.confidence_score >= 7 %}bg-green-500{% else %}bg-orange-400{% endif %}"
+                     style="width:{{ result.confidence_score * 10 }}%"></div>
+              </div>
+              <span class="font-semibold {% if result.confidence_score >= 7 %}text-green-600{% else %}text-orange-500{% endif %}">
+                {{ result.confidence_score }}/10
+              </span>
+            </div>
+          </div>
+          <div>
+            <p class="text-xs text-gray-400">Language</p>
+            <p class="text-gray-700">{{ result.language_detected }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Problem</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">{{ result.problem_summary }}</p>
+      </div>
+
+      <div class="card p-4">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Resolution</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">{{ result.solution_summary }}</p>
+      </div>
+
+      <div class="card p-4">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Root Cause</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">{{ result.root_cause }}</p>
+      </div>
+
+      <div class="card p-4 border-l-4 border-blue-400">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">💡 Suggested Action to Stop Recurrence</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">{{ result.suggested_action_to_stop_recurrence }}</p>
+      </div>
+
+      {% if result.feature_request and result.feature_request != "None" %}
+      <div class="card p-4 border-l-4 border-purple-400">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">✨ Feature Request</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">{{ result.feature_request }}</p>
+      </div>
+      {% endif %}
+
+      {% if result.upsell_opportunity %}
+      <div class="card p-4 border-l-4 border-orange-400 bg-orange-50">
+        <h2 class="text-xs font-semibold text-orange-600 uppercase tracking-wide mb-2">💰 Upsell Chance</h2>
+        <p class="text-sm text-gray-800 font-medium">{{ result.upsell_opportunity }}</p>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="{% if result %}lg:col-span-2{% else %}lg:col-span-3{% endif %}">
+      <div class="card p-4">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
+          Conversation ({{ ticket.num_turns }} messages)
+        </h2>
+        <div class="space-y-3">
+          {% for item in ticket.conversation %}
+          <div class="{% if loop.index % 2 == 1 %}bubble-c{% else %}bubble-s{% endif %} p-3 text-sm text-gray-700 leading-relaxed">
+            <span class="text-xs font-semibold {% if loop.index % 2 == 1 %}text-blue-600{% else %}text-green-600{% endif %} block mb-1">
+              {% if loop.index % 2 == 1 %}Customer{% else %}Support{% endif %} · {{ item.turn }}
+            </span>
+            {{ item.text }}
+          </div>
+          {% endfor %}
+          {% if not ticket.conversation %}
+          <p class="text-gray-400 text-sm">No conversation items found.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

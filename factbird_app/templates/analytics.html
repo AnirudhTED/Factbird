@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Analytics — Factbird</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --fb-blue: #0066FF;
+      --fb-blue-light: #E0F2FE;
+      --fb-dark: #0F172A;
+    }
+    body { 
+      font-family: 'Outfit', sans-serif; 
+      background: #fdfdfd;
+      background-image: radial-gradient(#e5e7eb 0.5px, transparent 0.5px);
+      background-size: 24px 24px;
+      color: #1e293b;
+    }
+    .fb-bg { background: var(--fb-blue); }
+    .fb-blue { color: var(--fb-blue); }
+    .glass-card { 
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+    }
+    .kpi-card {
+      background: white;
+      border-radius: 16px;
+      padding: 1.5rem;
+      border-bottom: 4px solid transparent;
+    }
+    .nav-glass {
+      background: rgba(0, 102, 255, 0.9);
+      backdrop-filter: blur(8px);
+    }
+    .chart-container {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="pb-12">
+<nav class="nav-glass text-white px-8 py-4 flex items-center justify-between sticky top-0 z-50 shadow-sm">
+  <div class="flex items-center gap-4">
+    <div class="bg-white rounded-xl w-10 h-10 flex items-center justify-center shadow-inner">
+      <span class="fb-blue font-black text-xl">F</span>
+    </div>
+    <div>
+      <h1 class="font-bold text-xl tracking-tight text-white">Factbird</h1>
+      <p class="text-[10px] uppercase tracking-widest opacity-80 font-semibold -mt-1">Ticket Intelligence</p>
+    </div>
+  </div>
+  <div class="flex gap-8 text-sm font-medium">
+    <a href="/" class="opacity-70 hover:opacity-100 flex items-center gap-2 transition-all">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+      Dashboard
+    </a>
+    <a href="/analytics" class="relative after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-white flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+      Analytics
+    </a>
+  </div>
+</nav>
+
+<div class="max-w-7xl mx-auto px-6 py-8">
+  <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+    <div>
+      <h2 class="text-3xl font-bold text-slate-900 tracking-tight">Analytics Insights</h2>
+      <p class="text-slate-500 mt-1">Advanced AI behavior analysis and ticket distribution.</p>
+    </div>
+    <div class="flex gap-2">
+      <div class="bg-blue-50 text-blue-700 px-4 py-2 rounded-xl text-sm font-semibold border border-blue-100 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+        Live Analysis Data
+      </div>
+    </div>
+  </div>
+
+  <div id="no-data" class="glass-card p-20 text-center text-slate-400 {% if result_count > 0 %}hidden{% endif %}">
+    <div class="text-6xl mb-6 grayscale opacity-50">📊</div>
+    <h3 class="text-xl font-bold text-slate-700 mb-2">No Data Available</h3>
+    <p class="mb-6">We need some processed tickets to generate these insights.</p>
+    <a href="/" class="fb-bg text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-blue-200 hover:opacity-90 inline-block transition-all">Go to Dashboard</a>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-6 mb-8" id="kpi-row"></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+    <div class="glass-card p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Issue Categories</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Volume Chart</span>
+      </div>
+      <div class="chart-container text-xs"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Sentiment & Health</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">User Tone</span>
+      </div>
+      <div class="chart-container"><canvas id="sentChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+    <div class="glass-card p-6 col-span-1">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Severity</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Impact</span>
+      </div>
+      <div class="chart-container"><canvas id="sevChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6 col-span-1">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Churn Risk</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Retention</span>
+      </div>
+      <div class="chart-container"><canvas id="churnChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6 col-span-1">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Resolution Tier</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Escalation</span>
+      </div>
+      <div class="chart-container"><canvas id="tierChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+    <div class="glass-card p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">AI Confidence Accuracy</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Reliability</span>
+      </div>
+      <div class="chart-container"><canvas id="confChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="font-bold text-slate-800">Volume by Company</h3>
+        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-2 py-1 rounded">Top Accounts</span>
+      </div>
+      <div class="chart-container"><canvas id="compChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="glass-card p-8">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h3 class="text-xl font-bold text-slate-800 leading-tight">Root Cause Analysis</h3>
+        <p class="text-sm text-slate-500">The most frequent underlying issues detected by AI.</p>
+      </div>
+      <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest bg-slate-100 px-3 py-1.5 rounded-full border">Smart Aggregation</span>
+    </div>
+    <div id="root-causes" class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6"></div>
+  </div>
+</div>
+
+<script>
+// Premium Color Palettes
+const COLORS = [
+  'rgba(0, 102, 255, 0.85)',  // Factbird Blue
+  'rgba(16, 185, 129, 0.85)', // Emerald
+  'rgba(245, 158, 11, 0.85)', // Amber
+  'rgba(239, 68, 68, 0.85)',  // Red
+  'rgba(139, 92, 246, 0.85)', // Violet
+  'rgba(236, 72, 153, 0.85)', // Pink
+  'rgba(6, 182, 212, 0.85)',  // Cyan
+];
+
+// Helper to create gradients
+function createGradient(ctx, color) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+  gradient.addColorStop(0, color);
+  gradient.addColorStop(1, color.replace('0.85', '0.1'));
+  return gradient;
+}
+
+async function loadAnalytics() {
+  const { results } = await fetch('/results').then(r => r.json());
+  if (!results || !results.length) return;
+  document.getElementById('no-data').classList.add('hidden');
+
+  // Chart defaults
+  Chart.defaults.font.family = "'Outfit', sans-serif";
+  Chart.defaults.color = '#64748b';
+  Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15, 23, 42, 0.9)';
+  Chart.defaults.plugins.tooltip.padding = 12;
+  Chart.defaults.plugins.tooltip.borderRadius = 8;
+  Chart.defaults.plugins.tooltip.titleFont = { size: 14, weight: 'bold' };
+
+  const count = (key) => {
+    const m = {};
+    results.forEach(r => { 
+      const val = r[key] || 'Other';
+      m[val] = (m[val]||0)+1; 
+    });
+    return m;
+  };
+
+  // KPIs
+  const avgConf = (results.reduce((a,r)=>a+(r.confidence_score||0),0)/results.length).toFixed(1);
+  const kpis = [
+    { label:'Tickets Analyzed',   value: results.length,                                   icon:'📥', bg:'bg-blue-50', text:'text-blue-600', border:'border-blue-200' },
+    { label:'Churn Risk (High)',  value: results.filter(r=>r.churn_risk==='High').length,  icon:'⚠️', bg:'bg-amber-50', text:'text-amber-600', border:'border-amber-200' },
+    { label:'Critical Severity',  value: results.filter(r=>r.severity==='Critical').length, icon:'🚨', bg:'bg-red-50', text:'text-red-600', border:'border-red-200' },
+    { label:'AI Confidence',      value: avgConf + '/10',                                  icon:'🧠', bg:'bg-indigo-50', text:'text-indigo-600', border:'border-indigo-200' },
+    { label:'Unique Companies',   value: new Set(results.map(r=>r.company_name)).size,     icon:'🏢', bg:'bg-emerald-50', text:'text-emerald-600', border:'border-emerald-200' },
+  ];
+
+  document.getElementById('kpi-row').innerHTML = kpis.map(k =>
+    `<div class="glass-card p-5 border-l-4 ${k.bg.replace('bg-', 'border-')}">
+       <div class="flex items-center justify-between mb-4">
+         <span class="text-2xl">${k.icon}</span>
+         <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">KPI</span>
+       </div>
+       <div class="text-3xl font-bold ${k.text} tracking-tight">${k.value}</div>
+       <div class="text-[11px] font-semibold text-slate-500 uppercase mt-1 tracking-wide">${k.label}</div>
+     </div>`).join('');
+
+  const ctx_cat = document.getElementById('catChart').getContext('2d');
+  new Chart(ctx_cat, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(count('issue_category')),
+      datasets: [{
+        data: Object.values(count('issue_category')),
+        backgroundColor: COLORS,
+        borderRadius: 8,
+        barThickness: 30
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, border: { display: false } },
+        y: { grid: { display: false }, border: { display: false } }
+      }
+    }
+  });
+
+  const ctx_sent = document.getElementById('sentChart').getContext('2d');
+  const sentData = count('sentiment');
+  new Chart(ctx_sent, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(sentData),
+      datasets: [{
+        data: Object.values(sentData),
+        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'],
+        borderWidth: 4,
+        borderColor: '#ffffff',
+        hoverOffset: 15
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      cutout: '70%',
+      plugins: {
+        legend: { position: 'right', labels: { usePointStyle: true, padding: 20, font: { size: 12 } } }
+      }
+    }
+  });
+
+  const pie = (id, data, colors) => new Chart(document.getElementById(id), {
+    type:'pie', 
+    data:{ 
+      labels:Object.keys(data), 
+      datasets:[{ 
+        data:Object.values(data),
+        backgroundColor:colors, 
+        borderWidth: 2,
+        borderColor: '#fff' 
+      }]},
+    options:{ 
+      maintainAspectRatio: false,
+      plugins:{ legend:{ display: false }} 
+    }
+  });
+
+  const scColors = {'Critical':'#ef4444','High':'#f97316','Medium':'#eab308','Low':'#10b981'};
+  const sevCount = count('severity');
+  pie('sevChart', sevCount, Object.keys(sevCount).map(k=>scColors[k]||'#cbd5e1'));
+
+  const churnCount = count('churn_risk');
+  pie('churnChart', churnCount, ['#10b981','#eab308','#ef4444']);
+
+  const tierCount = count('ideal_resolution_tier');
+  pie('tierChart', tierCount, ['#3b82f6','#a855f7','#ec4899']);
+
+  const ctx_conf = document.getElementById('confChart').getContext('2d');
+  const bins = Array.from({length:10},(_,i)=>i+1);
+  const confGradient = ctx_conf.createLinearGradient(0, 0, 0, 200);
+  confGradient.addColorStop(0, 'rgba(0, 102, 255, 0.8)');
+  confGradient.addColorStop(1, 'rgba(0, 102, 255, 0.1)');
+
+  new Chart(ctx_conf, {
+    type: 'line',
+    data: {
+      labels: bins,
+      datasets: [{
+        label: 'Accuracy',
+        data: bins.map(b=>results.filter(r=>r.confidence_score===b).length),
+        borderColor: '#0066FF',
+        backgroundColor: confGradient,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#fff',
+        pointBorderColor: '#0066FF',
+        pointBorderWidth: 2,
+        pointRadius: 4
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, beginAtZero: true }
+      }
+    }
+  });
+
+  const ctx_comp = document.getElementById('compChart').getContext('2d');
+  const compData = count('company_name');
+  new Chart(ctx_comp, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(compData),
+      datasets: [{
+        data: Object.values(compData),
+        backgroundColor: COLORS[4],
+        borderRadius: 4
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { display: false }
+      }
+    }
+  });
+
+  // Root causes
+  const rootMap = {};
+  results.forEach(r=>{ if(r.root_cause) rootMap[r.root_cause]=(rootMap[r.root_cause]||0)+1; });
+  const sorted = Object.entries(rootMap).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const max = sorted[0]?.[1]||1;
+  
+  document.getElementById('root-causes').innerHTML = sorted.map(([k,v])=>
+    `<div class="flex flex-col gap-2">
+       <div class="flex justify-between items-center px-1">
+         <span class="text-xs font-bold text-slate-700 truncate max-w-[80%]">${k}</span>
+         <span class="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">${v}</span>
+       </div>
+       <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+         <div class="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all duration-1000" style="width:${Math.round(100*v/max)}%"></div>
+       </div>
+     </div>`).join('');
+}
+
+window.onload = loadAnalytics;
+</script>
+</body>
+</html>
+

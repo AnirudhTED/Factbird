@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Factbird Ticket Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f8fafc;
+    }
+
+    .fb-blue {
+      color: #0066FF;
+    }
+
+    .fb-bg {
+      background: #0066FF;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .badge-low {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .badge-medium {
+      background: #fef9c3;
+      color: #92400e;
+    }
+
+    .badge-high {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .badge-critical {
+      background: #fce7f3;
+      color: #9d174d;
+    }
+
+    .log-box {
+      font-family: monospace;
+      font-size: 12px;
+      background: #0f172a;
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .spin {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .row-hover:hover {
+      background: #f0f7ff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+  <nav class="fb-bg text-white px-6 py-3 flex items-center justify-between shadow">
+    <div class="flex items-center gap-3">
+      <div class="bg-white rounded-lg w-8 h-8 flex items-center justify-center">
+        <span class="fb-blue font-black text-sm">F</span>
+      </div>
+      <span class="font-semibold text-lg">Factbird Ticket Analyzer</span>
+    </div>
+    <div class="flex gap-4 text-sm">
+      <a href="/" class="opacity-90">Dashboard</a>
+      <a href="/analytics" class="opacity-70 hover:opacity-100">Analytics</a>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- SETUP PANEL -->
+    <div class="card p-6 mb-6">
+      <h2 class="text-lg font-semibold mb-4 text-gray-800">Setup</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+        <!-- Step 1 -->
+        <div class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center">
+          <div class="text-3xl mb-2">📂</div>
+          <p class="text-sm font-medium text-gray-700 mb-1">Step 1 — Load Tickets CSV</p>
+          <p class="text-xs text-gray-400 mb-3">Columns: Ticket id + Ticket Information</p>
+          <label
+            class="cursor-pointer inline-block bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium px-4 py-2 rounded-lg">
+            Choose CSV file
+            <input type="file" id="csv-upload" accept=".csv" class="hidden" onchange="uploadCSV(this)">
+          </label>
+          <p class="text-xs text-green-600 mt-2 font-medium" id="csv-status">
+            {% if ticket_count > 0 %}✅ {{ ticket_count }} tickets loaded{% else %}No file loaded{% endif %}
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="border rounded-xl p-4">
+          <p class="text-sm font-medium text-gray-700 mb-1">Step 2 — Anthropic API Key</p>
+          <p class="text-xs text-gray-400 mb-3">Get one free at console.anthropic.com</p>
+          <input type="password" id="api-key-input"
+          placeholder="sk-ant-..."
+          class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+          {% if has_api_key %}value="" data-env="true" placeholder="Key loaded from .env"{% endif %}/>
+          <p class="text-xs text-gray-400 mt-2">Or set ANTHROPIC_API_KEY in .env</p>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="border rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <p class="text-sm font-medium text-gray-700 mb-1">Step 3 — Run Analysis</p>
+            <p class="text-xs text-gray-400 mb-3">AI classifies every ticket</p>
+            <div class="text-xs text-gray-500 space-y-1">
+              <div>Tickets loaded: <strong id="ticket-count">{{ ticket_count }}</strong></div>
+              <div>Classified: <strong id="result-count">{{ result_count }}</strong></div>
+            </div>
+          </div>
+          <button onclick="runAnalysis()" id="run-btn"
+            class="mt-3 w-full fb-bg text-white font-medium py-2 rounded-lg hover:opacity-90 transition" {% if
+            is_processing %}disabled{% endif %}>
+            {% if is_processing %}Processing...{% else %}🚀 Run AI Analysis{% endif %}
+          </button>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <div class="mt-4" id="log-container" {% if not log %}style="display:none" {% endif %}>
+        <p class="text-xs font-medium text-gray-500 mb-1">Processing log</p>
+        <div class="log-box" id="log-box">
+          {% for line in log %}<div>{{ line }}</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS TABLE -->
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-800">Classified Tickets</h2>
+        <div class="flex gap-2">
+          <input type="text" placeholder="Search..." id="search-box" oninput="filterTable()"
+            class="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 w-48">
+          <select id="cat-filter" onchange="filterTable()" class="border rounded-lg px-2 py-1.5 text-sm">
+            <option value="">All categories</option>
+            <option>Hardware / Device</option>
+            <option>Software / Configuration</option>
+            <option>How-To / Training</option>
+            <option>Data / Connectivity</option>
+            <option>Billing</option>
+            <option>Other</option>
+          </select>
+          <button onclick="exportCSV()"
+            class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm px-3 py-1.5 rounded-lg">
+            ⬇️ Export
+          </button>
+        </div>
+      </div>
+
+      <div id="no-results" class="text-center py-16 text-gray-400" {% if result_count> 0 %}style="display:none"{% endif
+        %}>
+        <div class="text-4xl mb-3">🤖</div>
+        <p class="text-sm">No results yet. Load your CSV and run the analysis above.</p>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" id="results-table">
+          <thead class="text-xs text-gray-500 border-b">
+            <tr>
+              <th class="text-left py-2 px-2">Ticket #</th>
+              <th class="text-left py-2 px-2">Company</th>
+              <th class="text-left py-2 px-2">Category</th>
+              <th class="text-left py-2 px-2">Area</th>
+              <th class="text-left py-2 px-2">Problem Summary</th>
+              <th class="text-left py-2 px-2">Severity</th>
+              <th class="text-left py-2 px-2">Churn</th>
+              <th class="text-left py-2 px-2">Score</th>
+            </tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allResults = [];
+    let pollInterval = null;
+
+    async function uploadCSV(input) {
+      const file = input.files[0]; if (!file) return;
+      const bytes = await file.arrayBuffer();
+      const resp = await fetch('/upload-csv', { method: 'POST', body: bytes, headers: { 'Content-Type': 'text/csv' } });
+      const data = await resp.json();
+      document.getElementById('csv-status').textContent = '✅ ' + data.loaded + ' tickets loaded';
+      document.getElementById('ticket-count').textContent = data.loaded;
+    }
+
+    async function runAnalysis() {
+      const apiKey = document.getElementById('api-key-input').value.trim();
+      const resp = await fetch('/run-analysis', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey })
+      });
+      const data = await resp.json();
+      if (data.error) { alert(data.error); return; }
+      document.getElementById('run-btn').disabled = true;
+      document.getElementById('run-btn').textContent = 'Processing...';
+      document.getElementById('log-container').style.display = 'block';
+      startPolling();
+    }
+
+    function startPolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(async () => {
+        const data = await fetch('/status').then(r => r.json());
+        const box = document.getElementById('log-box');
+        box.innerHTML = (data.log || []).map(l => '<div>' + esc(l) + '</div>').join('');
+        box.scrollTop = box.scrollHeight;
+        document.getElementById('result-count').textContent = data.result_count;
+        if (!data.is_processing) {
+          clearInterval(pollInterval);
+          document.getElementById('run-btn').disabled = false;
+          document.getElementById('run-btn').textContent = '🚀 Run AI Analysis';
+          await loadResults();
+        }
+      }, 1500);
+    }
+
+    async function loadResults() {
+      const data = await fetch('/results').then(r => r.json());
+      allResults = data.results || [];
+      renderTable(allResults);
+      document.getElementById('no-results').style.display = allResults.length ? 'none' : 'block';
+    }
+
+    function renderTable(results) {
+      const tbody = document.getElementById('results-tbody');
+      tbody.innerHTML = results.map(r => `
+    <tr class="border-b row-hover" onclick="location='/ticket/${esc(r.id)}'">
+      <td class="py-2 px-2 font-mono fb-blue">#${esc(r.id)}</td>
+      <td class="py-2 px-2 text-gray-700 font-medium">${esc(r.company_name || '—')}</td>
+      <td class="py-2 px-2"><span class="bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded-full">${esc(r.issue_category || '')}</span></td>
+      <td class="py-2 px-2 text-xs text-gray-500">${esc(r.product_service_area || '—')}</td>
+      <td class="py-2 px-2 text-gray-600 max-w-xs truncate">${esc(r.problem_summary || '')}</td>
+      <td class="py-2 px-2"><span class="badge-${(r.severity || '').toLowerCase()} text-xs px-2 py-0.5 rounded-full">${esc(r.severity || '')}</span></td>
+      <td class="py-2 px-2"><span class="badge-${(r.churn_risk || '').toLowerCase()} text-xs px-2 py-0.5 rounded-full">${esc(r.churn_risk || '')}</span></td>
+      <td class="py-2 px-2 font-semibold ${r.confidence_score >= 7 ? 'text-green-600' : 'text-orange-500'}">${r.confidence_score || 0}/10</td>
+    </tr>`).join('');
+    }
+
+    function filterTable() {
+      const q = document.getElementById('search-box').value.toLowerCase();
+      const cat = document.getElementById('cat-filter').value;
+      renderTable(allResults.filter(r =>
+        (!q || JSON.stringify(r).toLowerCase().includes(q)) &&
+        (!cat || r.issue_category === cat)
+      ));
+    }
+
+    function exportCSV() {
+      if (!allResults.length) return;
+      const keys = ['id', 'issue_category', 'issue_subcategory', 'severity', 'churn_risk',
+        'ideal_resolution_tier', 'confidence_score', 'language_detected', 'problem_summary',
+        'solution_summary', 'root_cause', 'suggested_action_to_stop_recurrence'];
+      const csv = [keys.join(','), ...allResults.map(r =>
+        keys.map(k => '"' + (r[k] || '').toString().replace(/"/g, '""') + '"').join(',')
+      )].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'ticket_classifications.csv'; a.click();
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('load', async () => {
+      const s = await fetch('/status').then(r => r.json());
+      if (s.is_processing) startPolling();
+      if (s.result_count > 0) loadResults();
+    });
+  </script>
+</body>
+
+</html>
